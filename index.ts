@@ -1,7 +1,8 @@
 import "@logseq/libs";
 import { loadPtnData, markItemSynced } from "./ptn";
 import { format } from "date-fns";
-import { FeedItem, itemToNode, organizeFeedItems, PtnNode } from "ptn-helpers";
+import { FeedItem, itemToNode, PtnNode } from "ptn-helpers";
+import { organizeFeedItems } from "./organize-feed-items";
 import { LSPluginBaseInfo, IBatchBlock } from "@logseq/libs/dist/LSPlugin.user";
 import { settingSchema } from "./setting-schema";
 
