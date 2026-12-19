@@ -5,6 +5,8 @@ import { FeedItem, itemToNode, PtnNode } from "./feed";
 import { organizeFeedItems } from "./organize-feed-items";
 import { LSPluginBaseInfo, IBatchBlock } from "@logseq/libs/dist/LSPlugin.user";
 import { settingSchema } from "./setting-schema";
+import { pollForKey, startConnect } from "./connect";
+import { renderDialog, setTheme } from "./connect-ui";
 
 /**
  * main entry
@@ -83,11 +85,11 @@ function main(baseInfo: LSPluginBaseInfo) {
 
     try {
       const dateFormat = info?.["preferredDateFormat"] || "MMM do, yyyy";
-      const ptnKey = baseInfo?.settings?.["ptn_key"] as string | undefined;
-      const parentBlock: string = (baseInfo?.settings?.["parent_block"] as string) ?? "";
+      const ptnKey = logseq.settings?.["ptn_key"] as string | undefined;
+      const parentBlock: string = (logseq.settings?.["parent_block"] as string) ?? "";
 
       if (!ptnKey) {
-        logseq.UI.showMsg("ptn key not found. edit in plugin settings", "warning", {
+        logseq.UI.showMsg("phonetonote is not connected. click the phone icon to connect", "warning", {
           timeout: 2500,
         });
       } else {
@@ -105,7 +107,7 @@ function main(baseInfo: LSPluginBaseInfo) {
                 parentUid = await findOrCreateParentUid(date, parentBlock, dateFormat),
                 batch = organizedItems[pageName][senderType]
                   .map((feedItem: FeedItem) => {
-                    return itemToNode(feedItem, (baseInfo?.settings?.["ptn_hashtag"] as string) || "ptn");
+                    return itemToNode(feedItem, (logseq.settings?.["ptn_hashtag"] as string) || "ptn");
                   })
                   .map((node: PtnNode): IBatchBlock => {
                     return {
@@ -136,11 +138,103 @@ function main(baseInfo: LSPluginBaseInfo) {
     }
   };
 
+  let connecting: AbortController | null = null;
+
+  const closeDialog = () => {
+    connecting?.abort();
+    logseq.hideMainUI();
+  };
+
+  const openDashboard = (url: string) => {
+    if (url.startsWith("https://")) logseq.App.openExternalLink(url);
+  };
+
+  const connect = async () => {
+    if (connecting) {
+      logseq.showMainUI({ autoFocus: true });
+      return;
+    }
+
+    const controller = new AbortController();
+    connecting = controller;
+
+    try {
+      setTheme(await logseq.App.getStateFromStore<string>("ui/theme").catch(() => undefined));
+
+      let request;
+      try {
+        request = await startConnect();
+      } catch (e) {
+        logseq.UI.showMsg(e instanceof Error ? e.message : String(e), "warning");
+        return;
+      }
+
+      renderDialog({
+        title: "Connect phonetonote",
+        code: request.user_code,
+        status: "Waiting for approval…",
+        actions: [
+          { label: "Open dashboard", primary: true, onClick: () => openDashboard(request.verification_url) },
+          { label: "Cancel", onClick: closeDialog },
+        ],
+      });
+      logseq.showMainUI({ autoFocus: true });
+      openDashboard(request.verification_url);
+
+      const result = await pollForKey(request.device_code, {
+        interval: request.interval,
+        expiresIn: request.expires_in,
+        signal: controller.signal,
+      });
+
+      if (result.status === "connected") {
+        logseq.updateSettings({ ptn_key: result.ptnKey });
+        logseq.hideMainUI();
+        logseq.UI.showMsg("phonetonote is connected", "success");
+        connecting = null;
+        getMessages(true);
+      } else if (result.status === "expired") {
+        renderDialog({
+          title: "The code expired",
+          actions: [
+            {
+              label: "Start again",
+              primary: true,
+              onClick: () => {
+                connecting = null;
+                connect();
+              },
+            },
+            { label: "Cancel", onClick: closeDialog },
+          ],
+        });
+      } else {
+        logseq.hideMainUI();
+      }
+    } finally {
+      if (connecting === controller) connecting = null;
+    }
+  };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDialog();
+  });
+
+  logseq.on("ui:visible:changed", ({ visible }) => {
+    if (!visible) connecting?.abort();
+  });
+
   logseq.provideModel({
     async loadPtnAndNotify() {
-      getMessages(true);
+      if (logseq.settings?.["ptn_key"]) {
+        getMessages(true);
+      } else {
+        connect();
+      }
     },
   });
+
+  logseq.App.registerCommandPalette({ key: "phonetonote-connect", label: "phonetonote: connect" }, () => connect());
 
   logseq.App.registerUIItem("toolbar", {
     key: "phonetonote-logseq",
@@ -154,7 +248,7 @@ function main(baseInfo: LSPluginBaseInfo) {
 
   logseq.useSettingsSchema(settingSchema);
 
-  if (baseInfo?.settings?.["auto_sync"]) {
+  if (logseq.settings?.["auto_sync"]) {
     getMessages(false);
     window.setInterval(() => getMessages(false), 1000 * 90);
   }

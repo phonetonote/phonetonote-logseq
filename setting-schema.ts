@@ -4,7 +4,7 @@ const settingSchema: SettingSchemaDesc[] = [
   {
     key: "ptn_key",
     title: "ptn key",
-    description: "you ptn key, grab it from the phonetonote dashboard",
+    description: "your ptn key. click the phone icon to connect automatically",
     type: "string",
     default: "",
   },
