@@ -7,7 +7,6 @@
       "dependencies": {
         "@logseq/libs": "^0.0.17",
         "date-fns": "^4.4.0",
-        "ptn-helpers": "^0.0.19",
       },
       "devDependencies": {
         "parcel": "^2.16.4",
@@ -395,8 +394,6 @@
     "postcss-value-parser": ["postcss-value-parser@4.2.0", "", {}, "sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ=="],
 
     "process": ["process@0.11.10", "", {}, "sha1-czIwDoQBYb2j5podHZGn1LwW8YI="],
-
-    "ptn-helpers": ["ptn-helpers@0.0.19", "", { "dependencies": { "date-fns": "^4.1.0" } }, "sha512-4nY2vaw6XxbaIpxe1oavQd32pVjdZEvPnS8omROK9CrC9ht4+libHfi8F4jkMP++rh6mnhTFvJy10DLuH61OIg=="],
 
     "react-refresh": ["react-refresh@0.16.0", "", {}, "sha512-FPvF2XxTSikpJxcr+bHut2H4gJ17+18Uy20D5/F+SKzFap62R3cM5wH6b8WN3LyGSYeQilLEcJcR1fjBSI2S1A=="],
 

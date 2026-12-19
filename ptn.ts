@@ -1,4 +1,4 @@
-import { FeedItem } from "ptn-helpers";
+import { FeedItem } from "./feed";
 
 export const loadPtnData = async (ptnKey: string): Promise<FeedItem[]> => {
   const endpoint = `https://app.phonetonote.com/feed.json?ptn_key=${ptnKey}`;

@@ -23,8 +23,7 @@
   },
   "dependencies": {
     "@logseq/libs": "^0.0.17",
-    "date-fns": "^4.4.0",
-    "ptn-helpers": "^0.0.19"
+    "date-fns": "^4.4.0"
   },
   "devDependencies": {
     "parcel": "^2.16.4",

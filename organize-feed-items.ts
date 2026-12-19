@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { FeedItem } from "ptn-helpers";
+import { FeedItem } from "./feed";
 
 export const organizeFeedItems = (
   feedItems: FeedItem[],
