@@ -1,5 +1,5 @@
 import "@logseq/libs";
-import { loadPtnData, markItemSynced } from "./ptn";
+import { loadPtnData, markItemsSynced } from "./ptn";
 import { format } from "date-fns";
 import { FeedItem, itemToNode, PtnNode } from "./feed";
 import { organizeFeedItems } from "./organize-feed-items";
@@ -94,6 +94,7 @@ function main(baseInfo: LSPluginBaseInfo) {
         });
       } else {
         const items: FeedItem[] = await loadPtnData(ptnKey);
+        const unmarked: FeedItem[] = [];
 
         if (items.length === 0 && showNotifcation) {
           logseq.UI.showMsg("no new items found", "success", { timeout: 1500 });
@@ -121,13 +122,19 @@ function main(baseInfo: LSPluginBaseInfo) {
               await logseq.Editor.insertBatchBlock(parentUid, batch, {
                 sibling: false,
               });
+              // Mark each group as soon as it's written, so a later failure doesn't leave
+              // written items unmarked and duplicated on the next sync.
+              unmarked.push(...(await markItemsSynced(feedItems, ptnKey)));
             }
           }
         }
 
-        items.forEach((item) => {
-          markItemSynced(item, ptnKey);
-        });
+        if (unmarked.length > 0) {
+          logseq.UI.showMsg(
+            `couldn't mark ${unmarked.length} message${unmarked.length === 1 ? "" : "s"} as synced. they may sync again`,
+            "warning"
+          );
+        }
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

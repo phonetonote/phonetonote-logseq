@@ -1,26 +1,46 @@
 import { API_URL } from "./api";
 import { FeedItem } from "./feed";
 
-export const loadPtnData = async (ptnKey: string): Promise<FeedItem[]> => {
-  const endpoint = `${API_URL}/feed.json?ptn_key=${ptnKey}`;
+// The key goes in a header, not the URL: request URLs end up in the server's router logs.
+const keyHeader = (ptnKey: string) => ({ "X-PTN-Key": ptnKey });
 
-  const data = await fetch(endpoint).then((res) => res.json());
+export const loadPtnData = async (ptnKey: string): Promise<FeedItem[]> => {
+  const data = await fetch(`${API_URL}/feed.json`, { headers: keyHeader(ptnKey) }).then((res) => res.json());
   if (data.error) {
     throw new Error(`error: ${data.error}`);
   }
   return data?.items ?? [];
 };
 
-export const markItemSynced = async (item: FeedItem, ptnKey: string) => {
-  await fetch(`${API_URL}/feed/${item.id}.json`, {
+const markItemSynced = async (item: FeedItem, ptnKey: string) => {
+  const res = await fetch(`${API_URL}/feed/${encodeURIComponent(item.id)}.json`, {
     method: "PATCH",
-    body: JSON.stringify({
-      roam_key: `${ptnKey}`,
-      status: "synced",
-      synced_by: "logseq",
-    }),
+    body: JSON.stringify({ status: "synced", synced_by: "logseq" }),
     headers: {
+      ...keyHeader(ptnKey),
       "Content-type": "application/json; charset=UTF-8",
     },
+  });
+  if (!res.ok) {
+    throw new Error(`could not mark ${item.id} as synced (${res.status})`);
+  }
+};
+
+// Marks each item synced, trying a failed one once more. Returns the items that still failed:
+// those were written to the graph but will come back in the next sync.
+export const markItemsSynced = async (items: FeedItem[], ptnKey: string): Promise<FeedItem[]> => {
+  const attempt = async (item: FeedItem) => {
+    try {
+      await markItemSynced(item, ptnKey);
+    } catch {
+      await markItemSynced(item, ptnKey);
+    }
+  };
+
+  const results = await Promise.allSettled(items.map(attempt));
+  return items.filter((item, i) => {
+    const result = results[i];
+    if (result.status === "rejected") console.error(result.reason);
+    return result.status === "rejected";
   });
 };
